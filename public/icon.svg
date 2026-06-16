@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#F6F4F0"/>
+  <filter id="noise">
+    <feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves="3" stitchTiles="stitch"/>
+  </filter>
+  <rect width="512" height="512" filter="url(#noise)" opacity="0.04"/>
+  <circle cx="256" cy="256" r="118" fill="#C35C4F"/>
+  <circle cx="256" cy="256" r="118" fill="none" stroke="#A94E43" stroke-width="6" opacity="0.28"/>
+</svg>
