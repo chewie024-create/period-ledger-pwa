@@ -306,14 +306,17 @@ export function getLedgerItems(records: PeriodStart[], settings: UserSettings = 
 
   const stats = calculateCycleStats(sorted, normalizedSettings);
   if (stats) {
-    if (stats.ovulationDateISO >= todayISO) {
-      addLedgerItemOrAnnotation(byDate, {
-        type: 'ovulation-day',
-        dateISO: stats.ovulationDateISO,
-        isFuture: stats.ovulationDateISO > todayISO,
-        isRecordable: false,
-      });
+    let nextOvulationDateISO = stats.ovulationDateISO;
+    while (nextOvulationDateISO < todayISO) {
+      nextOvulationDateISO = addDays(nextOvulationDateISO, stats.averageCycleDays);
     }
+
+    addLedgerItemOrAnnotation(byDate, {
+      type: 'ovulation-day',
+      dateISO: nextOvulationDateISO,
+      isFuture: nextOvulationDateISO > todayISO,
+      isRecordable: false,
+    });
 
     addLedgerItemOrAnnotation(byDate, {
       type: 'future-period-start',
