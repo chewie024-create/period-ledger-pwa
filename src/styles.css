@@ -68,8 +68,10 @@ button:focus-visible {
   height: 100dvh;
   overflow-x: hidden;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   overscroll-behavior-y: contain;
   scrollbar-width: none;
+  touch-action: pan-y;
   padding-bottom: calc(36px + env(safe-area-inset-bottom));
 }
 
@@ -78,8 +80,9 @@ button:focus-visible {
 }
 
 .view-switch {
-  position: relative;
-  z-index: 10;
+  position: sticky;
+  top: 0;
+  z-index: 100;
   display: flex;
   justify-content: center;
   gap: 40px;
@@ -131,7 +134,7 @@ button:focus-visible {
 }
 
 .axis-pill.visible-top {
-  top: 80px;
+  top: 120px;
   opacity: 1;
   pointer-events: auto;
   transform: translateX(-50%) translateY(0);
@@ -157,6 +160,8 @@ button:focus-visible {
   gap: 68px;
   min-height: calc(100dvh - 80px);
   padding: 86px 0 110px;
+  mask-image: linear-gradient(to bottom, transparent 0, black 44px, black 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, black 44px, black 100%);
 }
 
 .timeline::before {
@@ -168,6 +173,7 @@ button:focus-visible {
   width: 1px;
   content: '';
   background: var(--line-hairline);
+  pointer-events: none;
   transform: translateX(-50%);
 }
 
@@ -280,6 +286,7 @@ button:focus-visible {
   background: var(--stamp-red);
   border-radius: 50%;
   box-shadow: 0 2px 8px rgba(195, 92, 79, 0.3);
+  pointer-events: none;
   transform: translate(-50%, -50%);
   animation: stamp-in 200ms cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
@@ -308,6 +315,7 @@ button:focus-visible {
   border: 1.5px dashed var(--sage-green);
   border-radius: 50%;
   opacity: 0.7;
+  pointer-events: none;
   transform: translate(-50%, -50%);
 }
 
@@ -353,6 +361,7 @@ button:focus-visible {
   width: 1px;
   content: '';
   background: var(--line-hairline);
+  pointer-events: none;
 }
 
 .wheel-track {
@@ -373,6 +382,7 @@ button:focus-visible {
   height: 1px;
   content: '';
   background: var(--line-hairline);
+  pointer-events: none;
   transform: translateX(-50%);
 }
 
@@ -639,6 +649,7 @@ button:focus-visible {
   font-size: 10px;
   font-style: normal;
   line-height: 1;
+  pointer-events: none;
 }
 
 .calendar-day.predicted-period .calendar-number {

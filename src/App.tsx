@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  TICK_THRESHOLD,
+  createMechanicalFeedbackEngine,
+  createScrollTickTracker,
+  type MechanicalFeedbackEngine,
+  type ScrollTickTracker,
+} from './mechanicalFeedback';
 import {
   addDays,
   addPeriodStart,
@@ -63,6 +70,8 @@ export function App() {
     [calendarMonthISO, settings, sortedRecords, todayISO],
   );
   const activePeriodStart = useMemo(() => getActivePeriodStart(sortedRecords, settings, todayISO), [settings, sortedRecords, todayISO]);
+
+  useMechanicalScrollFeedback(surfaceRef, settings.soundEnabled, activeView === 'ledger');
 
   useEffect(() => {
     localStorage.setItem(RECORDS_STORAGE_KEY, JSON.stringify(sortedRecords));
@@ -164,7 +173,6 @@ export function App() {
     setNotice('');
     setNoticeDate('');
     vibrate(8);
-    playTick(settings.soundEnabled);
   }
 
   function handleDateIntent(dateISO: string, isRecordable = canCreatePeriodStart(dateISO, todayISO)) {
@@ -299,23 +307,12 @@ type EmptyWheelProps = {
 };
 
 function EmptyWheel({ items, confirming, notice, noticeDate, todayISO, onShift, onSelect }: EmptyWheelProps) {
-  const touchStartY = useRef<number | null>(null);
-
   return (
     <div
       className="wheel-stage"
       onWheel={(event) => {
         event.preventDefault();
-        onShift(event.deltaY > 0 ? -1 : 1);
-      }}
-      onTouchStart={(event) => {
-        touchStartY.current = event.touches[0]?.clientY ?? null;
-      }}
-      onTouchEnd={(event) => {
-        if (touchStartY.current === null) return;
-        const delta = event.changedTouches[0].clientY - touchStartY.current;
-        if (Math.abs(delta) > 24) onShift(delta > 0 ? 1 : -1);
-        touchStartY.current = null;
+        onShift(event.deltaY > 0 ? 1 : -1);
       }}
     >
       <div className="wheel-track" aria-label="选择第一次经期开始日">
@@ -375,6 +372,62 @@ function LedgerView({ items, records, settings, todayISO, activePeriodStart, con
       ))}
     </div>
   );
+}
+
+function useMechanicalScrollFeedback(surfaceRef: RefObject<HTMLElement | null>, soundEnabled: boolean, enabled: boolean) {
+  const engineRef = useRef<MechanicalFeedbackEngine | null>(null);
+  const trackerRef = useRef<ScrollTickTracker | null>(null);
+
+  useEffect(() => {
+    return () => {
+      engineRef.current?.dispose();
+    };
+  }, []);
+
+  useEffect(() => {
+    const surface = surfaceRef.current;
+    if (!surface) return undefined;
+
+    const unlockFeedback = () => {
+      engineRef.current ??= createMechanicalFeedbackEngine();
+      engineRef.current.unlock();
+    };
+
+    surface.addEventListener('pointerdown', unlockFeedback, { capture: true, passive: true });
+    surface.addEventListener('click', unlockFeedback, { capture: true, passive: true });
+    surface.addEventListener('keydown', unlockFeedback, { capture: true });
+
+    return () => {
+      surface.removeEventListener('pointerdown', unlockFeedback, true);
+      surface.removeEventListener('click', unlockFeedback, true);
+      surface.removeEventListener('keydown', unlockFeedback, true);
+    };
+  }, [surfaceRef]);
+
+  useEffect(() => {
+    const surface = surfaceRef.current;
+    if (!surface || !enabled) return undefined;
+
+    const tracker = trackerRef.current ?? createScrollTickTracker(TICK_THRESHOLD);
+    trackerRef.current = tracker;
+    tracker.reset(surface.scrollTop);
+
+    const handleScroll = () => {
+      const tickCount = tracker.update(surface.scrollTop);
+      if (tickCount === 0) return;
+
+      engineRef.current ??= createMechanicalFeedbackEngine();
+      for (let tickIndex = 0; tickIndex < tickCount; tickIndex += 1) {
+        engineRef.current.tick(soundEnabled);
+      }
+    };
+
+    surface.addEventListener('scroll', handleScroll, { passive: true });
+
+    return () => {
+      surface.removeEventListener('scroll', handleScroll);
+    };
+  }, [enabled, soundEnabled, surfaceRef]);
 }
 
 type DayNodeProps = {
@@ -743,28 +796,5 @@ function diffInDays(fromDateISO: string, toDateISO: string): number {
 function vibrate(pattern: VibratePattern) {
   if ('vibrate' in navigator) {
     navigator.vibrate(pattern);
-  }
-}
-
-function playTick(enabled: boolean) {
-  if (!enabled) return;
-  try {
-    const AudioContextConstructor =
-      window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioContextConstructor) return;
-    const context = new AudioContextConstructor();
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    oscillator.type = 'square';
-    oscillator.frequency.value = 760;
-    gain.gain.setValueAtTime(0.0001, context.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.018, context.currentTime + 0.006);
-    gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.035);
-    oscillator.connect(gain);
-    gain.connect(context.destination);
-    oscillator.start();
-    oscillator.stop(context.currentTime + 0.04);
-  } catch {
-    // Sound is tactile decoration; unsupported browsers stay silent.
   }
 }

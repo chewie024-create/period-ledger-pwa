@@ -187,21 +187,37 @@ describe('period logic', () => {
     const records: PeriodStart[] = [{ id: 'a', dateISO: '2026-06-01', createdAt: '2026-06-01T09:00:00.000Z' }];
     const items = getLedgerItems(records, DEFAULT_SETTINGS, '2026-06-16');
 
-    expect(items.map((item) => [item.type, item.dateISO])).toEqual([
+    expect(items.map((item) => [item.type, item.dateISO])).toEqual(expect.arrayContaining([
       ['period-start', '2026-06-01'],
       ['today', '2026-06-16'],
       ['future-period-start', '2026-06-29'],
-    ]);
+    ]));
+    expect(items.some((item) => item.type === 'period-end')).toBe(false);
   });
 
-  it('shows future or today ovulation in the ledger, but omits already passed ovulation', () => {
+  it('shows the current ovulation when it is today or in the future, otherwise the next future ovulation', () => {
     const records: PeriodStart[] = [{ id: 'a', dateISO: '2026-06-01', createdAt: '2026-06-01T09:00:00.000Z' }];
 
     expect(getLedgerItems(records, DEFAULT_SETTINGS, '2026-06-10').map((item) => [item.type, item.dateISO])).toContainEqual([
       'ovulation-day',
       '2026-06-15',
     ]);
-    expect(getLedgerItems(records, DEFAULT_SETTINGS, '2026-06-16').some((item) => item.type === 'ovulation-day')).toBe(false);
+    expect(getLedgerItems(records, DEFAULT_SETTINGS, '2026-06-16').map((item) => [item.type, item.dateISO])).toContainEqual([
+      'ovulation-day',
+      '2026-07-13',
+    ]);
+  });
+
+  it('shows the next expected ovulation in the ledger after the current cycle ovulation has passed', () => {
+    const records: PeriodStart[] = [{ id: 'a', dateISO: '2026-06-01', createdAt: '2026-06-01T09:00:00.000Z' }];
+    const items = getLedgerItems(records, DEFAULT_SETTINGS, '2026-06-17');
+
+    expect(items.map((item) => [item.type, item.dateISO])).toEqual([
+      ['period-start', '2026-06-01'],
+      ['today', '2026-06-17'],
+      ['future-period-start', '2026-06-29'],
+      ['ovulation-day', '2026-07-13'],
+    ]);
   });
 
   it('annotates today instead of duplicating it when today is the ovulation day', () => {
